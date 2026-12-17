@@ -12,6 +12,7 @@ use Psr\Http\Server\MiddlewareInterface;
 use ReflectionFunction;
 use ReflectionMethod;
 use SmileCore\Exception\SmileException;
+use SmileCore\Http\Middleware\RequestId;
 use SmileCore\Routing\RouteMatch;
 use SmileCore\Routing\Router;
 use Throwable;
@@ -43,6 +44,10 @@ final class Kernel
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        // Fix the correlation id before any middleware runs, so errors thrown by a global
+        // middleware still carry the same id in the response and in the log.
+        $request = RequestId::assign($request);
+
         try {
             return (new Pipeline($this->container, $this->middleware))->handle(
                 $request,
