@@ -39,6 +39,16 @@ final class InvalidUploadException extends HttpException
         return new self(422, 'File gambar tidak valid.');
     }
 
+    public static function imageProcessingUnavailable(): self
+    {
+        return new self(422, 'Pemrosesan gambar tidak tersedia di server.');
+    }
+
+    public static function virusDetected(): self
+    {
+        return new self(422, 'File ditolak oleh pemindaian antivirus.');
+    }
+
     private static function humanBytes(int $bytes): string
     {
         if ($bytes >= 1048576) {
