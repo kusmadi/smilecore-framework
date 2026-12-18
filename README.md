@@ -69,13 +69,13 @@ Provider harus didaftarkan sebelum `boot()`; setelah boot daftar provider dibeku
 | `SmileCore\Api` | Envelope JSON, `ApiRequest`, `ListQuery`, versi API, generator OpenAPI |
 | `SmileCore\Security` | `Csrf`, `RateLimiter`, header keamanan, batas ukuran request |
 | `SmileCore\Session` | `Session`, `SessionManager`, penyimpanan file/array |
-| `SmileCore\Cache` | `Cache`, `CacheManager`, store array/file/database |
+| `SmileCore\Cache` | `Cache`, `CacheManager`, store array/file/database/redis |
 | `SmileCore\Queue` | Driver sync/array/database, `Job`, `Worker` |
-| `SmileCore\Notification` | Channel database/mail/webhook, `Notifier`, `Notification` |
+| `SmileCore\Notification` | Channel database/mail/webhook/FCM/WhatsApp, `Notifier`, `Notification` |
 | `SmileCore\Audit` | `AuditLogger` dengan store file/database |
-| `SmileCore\Storage` | `StorageManager`, disk lokal, upload tervalidasi |
+| `SmileCore\Storage` | `StorageManager`, disk lokal dan S3, upload tervalidasi |
 | `SmileCore\View` | Engine template PHP native dan helper aman |
-| `SmileCore\Validation` | `ValidationException` untuk input tidak valid |
+| `SmileCore\Validation` | `Validator`, `FormRequest`, `ValidationException` |
 | `SmileCore\Event` | `EventDispatcher` PSR-14-style dengan listener/subscriber |
 | `SmileCore\Diagnostics` | `Doctor`, `Check`, `Report` untuk `php smile doctor` |
 | `SmileCore\Exception` | Hierarki exception dan `Handler` laporan produksi |

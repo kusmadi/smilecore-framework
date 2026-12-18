@@ -9,8 +9,8 @@ use SmileCore\Exception\SmileException;
 /**
  * Carries field errors from an application validator to the HTTP layer.
  *
- * The framework does not ship an automatic validator yet (README "belum tersedia"); this
- * exception defines the contract so web and API responses stay consistent once one exists.
+ * Thrown by `Validator`/`FormRequest` and other application validators; this exception
+ * defines the contract so web and API responses stay consistent.
  */
 final class ValidationException extends SmileException
 {
