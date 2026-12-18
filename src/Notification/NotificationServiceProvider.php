@@ -39,13 +39,35 @@ final class NotificationServiceProvider extends ServiceProvider
             },
         );
         $container->singleton(
+            FcmSender::class,
+            function (): FcmSender {
+                $config = $this->channelConfig('fcm');
+                $serviceAccount = $this->stringValue($config, 'service_account', '');
+
+                if ($serviceAccount !== '' && !str_starts_with($serviceAccount, '/') && !preg_match('#^[A-Za-z]:[\\\\/]#', $serviceAccount)) {
+                    if (str_contains($serviceAccount, '..')) {
+                        throw new ConfigurationException('notification.channels.fcm.service_account harus path relatif di dalam proyek.');
+                    }
+
+                    $serviceAccount = rtrim($this->app->basePath(), '/') . '/' . ltrim($serviceAccount, '/');
+                }
+
+                return new GoogleFcmSender(
+                    $this->stringValue($config, 'project_id', ''),
+                    $serviceAccount,
+                    $this->intValue($config, 'timeout', 10),
+                );
+            },
+        );
+        $container->singleton(
             NotificationManager::class,
             function (ContainerInterface $c): NotificationManager {
                 $mailer = $c->get(Mailer::class);
                 $store = $c->get(NotificationStore::class);
                 $sender = $c->get(WebhookSender::class);
+                $fcm = $c->get(FcmSender::class);
 
-                if (!$mailer instanceof Mailer || !$store instanceof NotificationStore || !$sender instanceof WebhookSender) {
+                if (!$mailer instanceof Mailer || !$store instanceof NotificationStore || !$sender instanceof WebhookSender || !$fcm instanceof FcmSender) {
                     throw new ConfigurationException('Binding notifikasi tidak valid.');
                 }
 
@@ -55,6 +77,7 @@ final class NotificationServiceProvider extends ServiceProvider
                     $mailer,
                     $store,
                     $sender,
+                    $fcm,
                 );
             },
         );

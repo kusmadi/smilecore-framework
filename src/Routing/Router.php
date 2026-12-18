@@ -139,6 +139,148 @@ final class Router
         return $this->routes;
     }
 
+    /**
+     * Exports routes as plain arrays for `route:cache`. Closures and middleware objects are
+     * rejected because they cannot be restored safely without the application code.
+     *
+     * @return list<array{method: string, path: string, action: string|array{string, string}, name: ?string, middleware: list<string>, wheres: array<string, string>}>
+     */
+    public function export(): array
+    {
+        $exported = [];
+
+        foreach ($this->routes as $route) {
+            $action = $route->action;
+
+            if (!$this->cacheableAction($action)) {
+                throw new SmileException(sprintf(
+                    'Route %s %s tidak dapat di-cache: Closure/action harus string Controller@method atau [Controller::class, method].',
+                    $route->method,
+                    $route->path,
+                ));
+            }
+
+            $middleware = [];
+
+            foreach ($route->middlewareList() as $entry) {
+                if (!is_string($entry)) {
+                    throw new SmileException(sprintf(
+                        'Route %s %s tidak dapat di-cache: middleware harus nama kelas string.',
+                        $route->method,
+                        $route->path,
+                    ));
+                }
+
+                $middleware[] = $entry;
+            }
+
+            if (is_array($action)) {
+                $controller = $action[0] ?? null;
+                $method = $action[1] ?? null;
+
+                if (!is_string($controller) || !is_string($method)) {
+                    throw new SmileException('Action route cache tidak valid.');
+                }
+
+                $normalizedAction = [$controller, $method];
+            } else {
+                $normalizedAction = is_string($action) ? $action : '';
+            }
+
+            $exported[] = [
+                'method' => $route->method,
+                'path' => $route->path,
+                'action' => $normalizedAction,
+                'name' => $route->getName(),
+                'middleware' => $middleware,
+                'wheres' => $route->wheres(),
+            ];
+        }
+
+        return $exported;
+    }
+
+    /**
+     * Restores routes exported by {@see export()} without loading route files.
+     *
+     * @param array<mixed> $routes
+     */
+    public function import(array $routes): void
+    {
+        foreach ($routes as $definition) {
+            if (!is_array($definition)) {
+                throw new SmileException('Format route cache tidak valid.');
+            }
+
+            $method = $definition['method'] ?? null;
+            $path = $definition['path'] ?? null;
+            $action = $definition['action'] ?? null;
+            $name = $definition['name'] ?? null;
+            $middleware = $definition['middleware'] ?? [];
+            $wheres = $definition['wheres'] ?? [];
+
+            if (!is_string($method) || !is_string($path) || !$this->cacheableAction($action)) {
+                throw new SmileException('Format route cache tidak valid: method, path, atau action salah.');
+            }
+
+            if ($name !== null && !is_string($name)) {
+                throw new SmileException('Format route cache tidak valid: name harus string atau null.');
+            }
+
+            if (!is_array($middleware) || !is_array($wheres)) {
+                throw new SmileException('Format route cache tidak valid: middleware dan wheres harus array.');
+            }
+
+            $middlewareList = [];
+
+            foreach ($middleware as $entry) {
+                if (!is_string($entry)) {
+                    throw new SmileException('Format route cache tidak valid: middleware harus string.');
+                }
+
+                $middlewareList[] = $entry;
+            }
+
+            $whereList = [];
+
+            foreach ($wheres as $parameter => $pattern) {
+                if (!is_string($parameter) || !is_string($pattern)) {
+                    throw new SmileException('Format route cache tidak valid: wheres harus peta string ke string.');
+                }
+
+                $whereList[$parameter] = $pattern;
+            }
+
+            $route = new Route($method, $path, $action, '', $middlewareList);
+
+            if ($name !== null) {
+                $route->name($name);
+            }
+
+            foreach ($whereList as $parameter => $pattern) {
+                $route->where($parameter, $pattern);
+            }
+
+            $this->routes[] = $route;
+            $this->last = $route;
+        }
+
+        $this->dispatcher = null;
+    }
+
+    private function cacheableAction(mixed $action): bool
+    {
+        if (is_string($action)) {
+            return true;
+        }
+
+        return is_array($action)
+            && array_key_exists(0, $action)
+            && array_key_exists(1, $action)
+            && is_string($action[0])
+            && is_string($action[1]);
+    }
+
     public function routeByName(string $name): Route
     {
         foreach ($this->routes as $route) {

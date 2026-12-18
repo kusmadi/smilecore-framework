@@ -59,6 +59,44 @@ abstract class Notification
         return $this->toArray($notifiable);
     }
 
+    /**
+     * Isi pesan teks untuk channel WhatsApp.
+     */
+    public function toWhatsApp(mixed $notifiable): string
+    {
+        $data = $this->toArray($notifiable);
+        $message = $data['message'] ?? $data['subject'] ?? '';
+
+        return is_scalar($message) ? (string) $message : '';
+    }
+
+    /**
+     * Judul, isi, dan data tambahan untuk channel FCM.
+     *
+     * @return array{title: string, body: string, data: array<string, string>}
+     */
+    public function toFcm(mixed $notifiable): array
+    {
+        $data = $this->toArray($notifiable);
+        $title = $data['title'] ?? $data['subject'] ?? $this->type();
+        $body = $data['message'] ?? '';
+        $extra = [];
+
+        foreach ($data as $key => $value) {
+            if (!is_string($key) || in_array($key, ['title', 'subject', 'message', 'action_text', 'action_url'], true) || !is_scalar($value)) {
+                continue;
+            }
+
+            $extra[$key] = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
+        }
+
+        return [
+            'title' => is_scalar($title) ? (string) $title : $this->type(),
+            'body' => is_scalar($body) ? (string) $body : '',
+            'data' => $extra,
+        ];
+    }
+
     public function type(): string
     {
         return static::class;

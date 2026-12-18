@@ -57,8 +57,9 @@ final class CacheManager
             'array' => new ArrayStore(),
             'file' => new FileStore($this->directory($config)),
             'database' => new DatabaseStore($this->connection(), $this->table($config)),
+            'redis' => new RedisStore($this->redisConfig($config)),
             default => throw new ConfigurationException(sprintf(
-                'Driver cache "%s" tidak dikenal. Gunakan array, file, atau database.',
+                'Driver cache "%s" tidak dikenal. Gunakan array, file, database, atau redis.',
                 is_scalar($driver) ? (string) $driver : get_debug_type($driver),
             )),
         };
@@ -78,6 +79,24 @@ final class CacheManager
         return str_starts_with($path, '/')
             ? rtrim($path, '/')
             : rtrim($this->basePath, '/') . '/' . trim($path, '/');
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    /**
+     * Prefix Redis mengikuti prefix cache agar `flush()` tidak menghapus key aplikasi lain.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, mixed>
+     */
+    private function redisConfig(array $config): array
+    {
+        $prefix = $this->config['prefix'] ?? 'smile';
+        $config['prefix'] = is_string($prefix) && $prefix !== '' ? $prefix : 'smile';
+
+        return $config;
     }
 
     /**

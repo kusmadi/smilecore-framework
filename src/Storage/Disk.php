@@ -12,7 +12,7 @@ use SmileCore\Storage\Exception\InvalidPathException;
  * Every path is relative to the root and validated segment by segment, so `..`, absolute
  * paths, backslashes, null bytes, and stream wrappers can never address a file outside it.
  */
-final class Disk
+class Disk
 {
     public function __construct(
         private readonly string $root,

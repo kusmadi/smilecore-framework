@@ -10,7 +10,7 @@ use SmileCore\Exception\ConfigurationException;
 /**
  * Resolves channel names to instances from `config/notification.php`.
  *
- * Built-in channels: mail, database, webhook. Any other name must define a `class` that
+ * Built-in channels: mail, database, webhook, fcm, whatsapp. Any other name must define a `class` that
  * implements {@see NotificationChannel}; it is resolved through the container, so a vendor
  * adapter can take its own dependencies.
  */
@@ -30,6 +30,7 @@ final class NotificationManager
         private readonly Mailer $mailer,
         private readonly NotificationStore $store,
         private readonly WebhookSender $webhookSender,
+        private readonly ?FcmSender $fcmSender = null,
     ) {
     }
 
@@ -76,6 +77,15 @@ final class NotificationManager
             'webhook' => new WebhookChannel(
                 $this->webhookSender,
                 isset($config['secret']) && is_string($config['secret']) ? $config['secret'] : '',
+            ),
+            'fcm' => new FcmChannel($this->fcmSender ?? throw new ConfigurationException(
+                'FcmSender belum terdaftar; daftarkan NotificationServiceProvider atau binding FcmSender.',
+            )),
+            'whatsapp' => new WhatsAppChannel(
+                $this->webhookSender,
+                isset($config['phone_number_id']) && is_string($config['phone_number_id']) ? $config['phone_number_id'] : '',
+                isset($config['token']) && is_string($config['token']) ? $config['token'] : '',
+                isset($config['api_version']) && is_string($config['api_version']) && $config['api_version'] !== '' ? $config['api_version'] : 'v20.0',
             ),
             default => $this->custom($name, $driver, $config),
         };

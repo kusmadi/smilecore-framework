@@ -33,10 +33,16 @@ final class StorageManager
         }
 
         $driver = $disk['driver'] ?? 'local';
+        $prefix = $disk['url'] ?? null;
+        $urlPrefix = is_string($prefix) && $prefix !== '' ? $prefix : null;
+
+        if ($driver === 's3') {
+            return new S3Disk($disk, $name, $urlPrefix);
+        }
 
         if ($driver !== 'local') {
             throw new ConfigurationException(sprintf(
-                'Driver storage "%s" belum didukung. Gunakan "local".',
+                'Driver storage "%s" belum didukung. Gunakan "local" atau "s3".',
                 is_scalar($driver) ? (string) $driver : get_debug_type($driver),
             ));
         }
@@ -47,12 +53,10 @@ final class StorageManager
             throw new ConfigurationException(sprintf('storage.disks.%s.root harus path relatif di dalam proyek.', $name));
         }
 
-        $prefix = $disk['url'] ?? null;
-
         return new Disk(
             $this->absolute($root),
             $name,
-            is_string($prefix) && $prefix !== '' ? $prefix : null,
+            $urlPrefix,
         );
     }
 

@@ -185,6 +185,24 @@ final class HttpServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $router = $this->app->container()->get(Router::class);
+        $cached = $this->app->paths()->cache('routes.php');
+
+        if (is_file($cached)) {
+            $routes = (static function (string $file): mixed {
+                return require $file;
+            })($cached);
+
+            if (!is_array($routes)) {
+                throw new ConfigurationException(sprintf(
+                    'Route cache "%s" harus mengembalikan array. Jalankan: php smile route:clear',
+                    $cached,
+                ));
+            }
+
+            $router->import($routes);
+
+            return;
+        }
 
         foreach ((array) $this->app->config('http.routes', ['routes/web.php']) as $file) {
             if (!is_string($file)) {
