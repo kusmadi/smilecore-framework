@@ -67,11 +67,18 @@ final class VerifyCsrfToken implements MiddlewareInterface
     /**
      * A Bearer token proves the caller is not relying on an ambient browser cookie: browsers
      * never attach it automatically and cross-site forms cannot set the header, so CSRF does
-     * not apply.
+     * not apply. This exemption is limited to `/api/*` routes; a web form route must never
+     * lose CSRF protection just because the client sent an arbitrary Authorization header.
      */
     private function hasBearerToken(ServerRequestInterface $request): bool
     {
-        return preg_match('/^Bearer\s+\S+$/i', trim($request->getHeaderLine('Authorization'))) === 1;
+        if (preg_match('/^Bearer\s+\S+$/i', trim($request->getHeaderLine('Authorization'))) !== 1) {
+            return false;
+        }
+
+        $path = ltrim($request->getUri()->getPath(), '/');
+
+        return $path === 'api' || str_starts_with($path, 'api/');
     }
 
     private function isExempt(ServerRequestInterface $request): bool
