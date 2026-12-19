@@ -100,4 +100,54 @@ final class DatabaseStore implements Store
 
         return $next;
     }
+
+    /**
+     * @return array{attempts: int, resetAt: int}
+     */
+    public function incrementWindow(string $key, int $seconds): array
+    {
+        $seconds = max(1, $seconds);
+
+        return $this->connection->transaction(function (Connection $connection) use ($key, $seconds): array {
+            $now = time();
+            $resetAt = $now + $seconds;
+            $attempts = 1;
+
+            // INSERT IGNORE + SELECT ... FOR UPDATE membuat baris (bila belum ada) lalu
+            // menguncinya, sehingga dua request bersamaan tidak membaca hitungan yang sama.
+            $connection->statement(
+                'INSERT IGNORE INTO `' . $this->table . '` (`key`, `value`, `expires_at`) VALUES (?, ?, ?)',
+                [$key, serialize(null), $resetAt],
+            );
+            $row = $connection->selectOne(
+                'SELECT `value`, `expires_at` FROM `' . $this->table . '` WHERE `key` = ? FOR UPDATE',
+                [$key],
+            );
+
+            if (is_array($row)) {
+                $expires = $row['expires_at'] ?? null;
+                $current = is_string($row['value'] ?? null)
+                    ? @unserialize($row['value'], ['allowed_classes' => false])
+                    : null;
+
+                if (
+                    ($expires === null || (int) $expires > $now)
+                    && is_array($current)
+                    && is_numeric($current['attempts'] ?? null)
+                    && is_numeric($current['reset_at'] ?? null)
+                    && (int) $current['reset_at'] > $now
+                ) {
+                    $attempts = (int) $current['attempts'] + 1;
+                    $resetAt = (int) $current['reset_at'];
+                }
+            }
+
+            $connection->statement(
+                'UPDATE `' . $this->table . '` SET `value` = ?, `expires_at` = ? WHERE `key` = ?',
+                [serialize(['attempts' => $attempts, 'reset_at' => $resetAt]), $resetAt, $key],
+            );
+
+            return ['attempts' => $attempts, 'resetAt' => $resetAt];
+        });
+    }
 }

@@ -93,6 +93,14 @@ final class Cache
         return $this->store->increment($this->id($key), $amount, $seconds);
     }
 
+    /**
+     * @return array{attempts: int, resetAt: int}
+     */
+    public function incrementWindow(string $key, int $seconds): array
+    {
+        return $this->store->incrementWindow($this->id($key), $seconds);
+    }
+
     public function store(): Store
     {
         return $this->store;

@@ -68,6 +68,32 @@ final class ArrayStore implements Store
     }
 
     /**
+     * @return array{attempts: int, resetAt: int}
+     */
+    public function incrementWindow(string $key, int $seconds): array
+    {
+        $seconds = max(1, $seconds);
+        $now = time();
+        $current = $this->get($key);
+        $attempts = 1;
+        $resetAt = $now + $seconds;
+
+        if (
+            is_array($current)
+            && is_numeric($current['attempts'] ?? null)
+            && is_numeric($current['reset_at'] ?? null)
+            && (int) $current['reset_at'] > $now
+        ) {
+            $attempts = (int) $current['attempts'] + 1;
+            $resetAt = (int) $current['reset_at'];
+        }
+
+        $this->put($key, ['attempts' => $attempts, 'reset_at' => $resetAt], max(1, $resetAt - $now));
+
+        return ['attempts' => $attempts, 'resetAt' => $resetAt];
+    }
+
+    /**
      * Unique sentinel, so a cached `null` is distinguishable from a miss.
      */
     private static function missing(): object

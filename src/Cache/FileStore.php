@@ -129,6 +129,51 @@ final class FileStore implements Store
         return $next;
     }
 
+    /**
+     * @return array{attempts: int, resetAt: int}
+     */
+    public function incrementWindow(string $key, int $seconds): array
+    {
+        $seconds = max(1, $seconds);
+        $this->ensureDirectory();
+        $handle = @fopen($this->directory . '/.lock', 'c');
+
+        if ($handle === false) {
+            throw new ConfigurationException(sprintf('Cache tidak dapat membuka kunci di "%s".', $this->directory));
+        }
+
+        try {
+            if (!@flock($handle, LOCK_EX)) {
+                throw new ConfigurationException(sprintf('Cache tidak dapat mengunci "%s".', $this->directory));
+            }
+
+            try {
+                $now = time();
+                $current = $this->get($key);
+                $attempts = 1;
+                $resetAt = $now + $seconds;
+
+                if (
+                    is_array($current)
+                    && is_numeric($current['attempts'] ?? null)
+                    && is_numeric($current['reset_at'] ?? null)
+                    && (int) $current['reset_at'] > $now
+                ) {
+                    $attempts = (int) $current['attempts'] + 1;
+                    $resetAt = (int) $current['reset_at'];
+                }
+
+                $this->put($key, ['attempts' => $attempts, 'reset_at' => $resetAt], max(1, $resetAt - $now));
+
+                return ['attempts' => $attempts, 'resetAt' => $resetAt];
+            } finally {
+                @flock($handle, LOCK_UN);
+            }
+        } finally {
+            @fclose($handle);
+        }
+    }
+
     private function file(string $key): string
     {
         return $this->directory . '/' . hash('sha256', $key) . '.cache';

@@ -11,6 +11,10 @@ use SmileCore\Cache\Cache;
  *
  * The window starts at the first hit and never slides, so a client cannot extend its budget
  * by waiting a little between requests. `availableIn()` reports when the window resets.
+ *
+ * Counting and checking share one atomic cache operation
+ * ({@see \SmileCore\Cache\Store::incrementWindow()}), so two concurrent requests cannot both
+ * read the same count and slip past the limit.
  */
 final class RateLimiter
 {
@@ -21,34 +25,34 @@ final class RateLimiter
     }
 
     /**
+     * Atomically count one attempt and decide whether it is within the limit.
+     *
+     * @return array{allowed: bool, attempts: int, retryAfter: int}
+     */
+    public function attempt(string $key, int $maxAttempts, int $decaySeconds): array
+    {
+        $maxAttempts = max(1, $maxAttempts);
+        $state = $this->cache->incrementWindow($this->windowKey($key), max(1, $decaySeconds));
+        $retryAfter = max(0, $state['resetAt'] - time());
+
+        return [
+            'allowed' => $state['attempts'] <= $maxAttempts,
+            'attempts' => $state['attempts'],
+            'retryAfter' => $retryAfter,
+        ];
+    }
+
+    /**
      * Count one attempt and return the number of attempts in the current window.
      */
     public function hit(string $key, int $decaySeconds): int
     {
-        $decaySeconds = max(1, $decaySeconds);
-        $timerKey = $this->timerKey($key);
-        $timer = $this->cache->get($timerKey);
-
-        if (!is_int($timer) || $timer <= time()) {
-            $this->cache->put($timerKey, time() + $decaySeconds, $decaySeconds);
-            $timer = time() + $decaySeconds;
-            $attempts = 1;
-        } else {
-            $attempts = $this->cache->get($this->countKey($key), 0);
-            $attempts = (is_int($attempts) ? $attempts : (int) (is_numeric($attempts) ? $attempts : 0)) + 1;
-        }
-
-        $ttl = max(1, $timer - time());
-        $this->cache->put($this->countKey($key), $attempts, $ttl);
-
-        return $attempts;
+        return $this->cache->incrementWindow($this->windowKey($key), max(1, $decaySeconds))['attempts'];
     }
 
     public function attempts(string $key): int
     {
-        $attempts = $this->cache->get($this->countKey($key), 0);
-
-        return is_int($attempts) ? $attempts : (int) (is_numeric($attempts) ? $attempts : 0);
+        return $this->state($key)['attempts'] ?? 0;
     }
 
     public function tooManyAttempts(string $key, int $maxAttempts): bool
@@ -61,28 +65,40 @@ final class RateLimiter
      */
     public function availableIn(string $key): int
     {
-        $timer = $this->cache->get($this->timerKey($key));
+        $state = $this->state($key);
 
-        if (!is_int($timer)) {
-            return 0;
-        }
-
-        return max(0, $timer - time());
+        return $state === null ? 0 : max(0, $state['resetAt'] - time());
     }
 
     public function clear(string $key): void
     {
-        $this->cache->forget($this->countKey($key));
-        $this->cache->forget($this->timerKey($key));
+        $this->cache->forget($this->windowKey($key));
     }
 
-    private function countKey(string $key): string
+    /**
+     * @return array{attempts: int, resetAt: int}|null
+     */
+    private function state(string $key): ?array
     {
-        return $this->prefix . ':' . $key . ':count';
+        $value = $this->cache->get($this->windowKey($key));
+
+        if (
+            !is_array($value)
+            || !is_numeric($value['attempts'] ?? null)
+            || !is_numeric($value['reset_at'] ?? null)
+            || (int) $value['reset_at'] <= time()
+        ) {
+            return null;
+        }
+
+        return [
+            'attempts' => (int) $value['attempts'],
+            'resetAt' => (int) $value['reset_at'],
+        ];
     }
 
-    private function timerKey(string $key): string
+    private function windowKey(string $key): string
     {
-        return $this->prefix . ':' . $key . ':timer';
+        return $this->prefix . ':' . $key . ':window';
     }
 }

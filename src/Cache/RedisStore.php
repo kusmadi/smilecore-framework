@@ -107,6 +107,60 @@ final class RedisStore implements Store
         return $next;
     }
 
+    private const WINDOW_SCRIPT = <<<'LUA'
+local raw = redis.call('GET', KEYS[1])
+local now = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+local attempts = 1
+local reset_at = now + ttl
+if raw then
+  local ok, current = pcall(cjson.decode, raw)
+  if ok and type(current) == 'table' then
+    local a = tonumber(current['attempts'])
+    local r = tonumber(current['reset_at'])
+    if a and r and r > now then
+      attempts = a + 1
+      reset_at = r
+    end
+  end
+end
+local remaining = reset_at - now
+if remaining < 1 then remaining = 1 end
+local payload = cjson.encode({attempts = attempts, reset_at = reset_at})
+redis.call('SETEX', KEYS[1], remaining, payload)
+return payload
+LUA;
+
+    /**
+     * @return array{attempts: int, resetAt: int}
+     */
+    public function incrementWindow(string $key, int $seconds): array
+    {
+        $payload = $this->command([
+            'EVAL',
+            self::WINDOW_SCRIPT,
+            '1',
+            $key,
+            (string) time(),
+            (string) max(1, $seconds),
+        ]);
+
+        if (!is_string($payload)) {
+            throw new ConfigurationException('Balasan EVAL Redis tidak valid.');
+        }
+
+        $decoded = json_decode($payload, true);
+
+        if (!is_array($decoded) || !is_numeric($decoded['attempts'] ?? null) || !is_numeric($decoded['reset_at'] ?? null)) {
+            throw new ConfigurationException('Balasan EVAL Redis tidak memuat hitungan.');
+        }
+
+        return [
+            'attempts' => (int) $decoded['attempts'],
+            'resetAt' => (int) $decoded['reset_at'],
+        ];
+    }
+
     /**
      * @param list<string> $arguments
      */

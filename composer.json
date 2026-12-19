@@ -1,9 +1,28 @@
 {
     "name": "smilecore/framework",
-    "description": "SmileCore framework core: kernel, container, config, environment, diagnostics.",
+    "description": "SmileCore framework core: HTTP kernel, routing, database/ORM, security, cache, storage, events, queues, and scheduler.",
     "type": "library",
     "license": "MIT",
     "version": "1.0.0-rc",
+    "homepage": "https://github.com/kusmadi/SmileCore",
+    "support": {
+        "issues": "https://github.com/kusmadi/SmileCore/issues",
+        "source": "https://github.com/kusmadi/SmileCore"
+    },
+    "keywords": [
+        "php",
+        "framework",
+        "http",
+        "orm",
+        "queue",
+        "cache",
+        "shared-hosting"
+    ],
+    "authors": [
+        {
+            "name": "SmileCodes Teknologi Indonesia"
+        }
+    ],
     "require": {
         "php": ">=8.4.1",
         "psr/container": "^2.0",

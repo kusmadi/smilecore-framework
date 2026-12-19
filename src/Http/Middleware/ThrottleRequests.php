@@ -61,11 +61,13 @@ final class ThrottleRequests implements MiddlewareWithArgument
     {
         $key = $this->key($request);
 
-        if ($this->limiter->tooManyAttempts($key, $this->maxAttempts)) {
-            return $this->tooManyRequests($request, $this->limiter->availableIn($key));
+        $result = $this->limiter->attempt($key, $this->maxAttempts, $this->decaySeconds);
+
+        if (!$result['allowed']) {
+            return $this->tooManyRequests($request, $result['retryAfter']);
         }
 
-        $attempts = $this->limiter->hit($key, $this->decaySeconds);
+        $attempts = $result['attempts'];
         $response = $handler->handle($request);
 
         return $response
