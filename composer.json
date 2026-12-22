@@ -3,7 +3,7 @@
     "description": "SmileCore framework core: HTTP kernel, routing, database/ORM, security, cache, storage, events, queues, and scheduler.",
     "type": "library",
     "license": "MIT",
-    "version": "1.0.0-rc",
+    "version": "1.0.0-rc2",
     "homepage": "https://github.com/kusmadi/SmileCore",
     "support": {
         "issues": "https://github.com/kusmadi/SmileCore/issues",
