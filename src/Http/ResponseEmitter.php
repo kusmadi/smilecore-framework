@@ -14,6 +14,8 @@ final class ResponseEmitter
     public function emit(ResponseInterface $response): void
     {
         if (!headers_sent()) {
+            // Jangan bocorkan versi PHP lewat header bawaan SAPI (expose_php).
+            header_remove('X-Powered-By');
             http_response_code($response->getStatusCode());
 
             foreach ($response->getHeaders() as $name => $values) {
