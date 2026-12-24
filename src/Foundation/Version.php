@@ -12,7 +12,7 @@ namespace SmileCore\Foundation;
  */
 final class Version
 {
-    public const CURRENT = '1.0.0-rc3';
+    public const CURRENT = '1.0.0-rc4';
 
     public static function current(): string
     {
